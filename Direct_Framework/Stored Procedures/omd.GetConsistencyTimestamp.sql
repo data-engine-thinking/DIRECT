@@ -1,9 +1,10 @@
 /**
  * @procedure [omd].[GetConsistencyTimestamp]
- * @description Compute the consistency timestamp across target tables as the minimum end-value of latest successful load windows.
+ * @description Compute the consistency timestamp across target tables as the minimum end-value of latest successful load windows
+ *   of the sources that still have outstanding rows, or the maximum end-value when no source lags behind.
  *
  * @package DIRECT Framework
- * @version 2.2.0
+ * @version 2.2.5
  * @see https://github.com/data-engine-thinking/DIRECT
  *
  * @param {NVARCHAR(MAX)} @TableList             [in]  (required)
@@ -15,7 +16,7 @@
  * @param {NVARCHAR(128)} @SourceModuleInstanceColumn [in] (optional, default='MODULE_INSTANCE_ID')
  *   Name of the column in the source data objects that holds the module instance id that loaded the row.
  * @param {CHAR(1)}       @SourceDataLookupIndicator [in] (optional, default='Y')
- *   'Y' checks the source data objects for outstanding rows when a logical source group reports no changes.
+ *   'Y' checks the source data objects of every logical source group for outstanding rows beyond its load window.
  *   'N' relies on the control tables only and treats such a group as up to date; use this when the data
  *   objects live in another engine (external orchestration) and the load windows are maintained explicitly.
  * @param {CHAR(1)}       @Debug                 [in]  (optional, default='N')
@@ -451,7 +452,8 @@ WHERE COALESCE(INTERVAL_END_TIMESTAMP_ORDER, 0) = 1
     PRINT CHAR(10) + 'Working on ' + @localDataObjectSource + ' with change for logical group change indicator ' + @localChangeForLogicalGroup + ' an local load window end datetime ' + CONVERT(VARCHAR(20), @localIntervalEndDatetime);
   END
 
-  IF @localChangeForLogicalGroup = 'Y'
+  -- Without source data lookups, a change in the logical group means it may still be catching up.
+  IF @localChangeForLogicalGroup = 'Y' AND UPPER(COALESCE(@SourceDataLookupIndicator, 'Y')) <> 'Y'
   BEGIN
     INSERT INTO @ConsistencyDateTimeTable
     VALUES
@@ -476,8 +478,11 @@ WHERE COALESCE(INTERVAL_END_TIMESTAMP_ORDER, 0) = 1
     END
   END
 
-  -- If the logical group is up to date, e.g. there are no changes then lookups to the sources are required to assert if there are any outstanding rows.
-  IF @localChangeForLogicalGroup = 'N' AND UPPER(COALESCE(@SourceDataLookupIndicator, 'Y')) = 'Y'
+  -- Look up the source to assert if there are any outstanding rows, whether or not the latest load window had changes.
+  -- A change only says that data was loaded, not that the source holds more: right after a load that brought data,
+  -- each source is typically complete up to its own load window end. Treating such a group as lagging would make
+  -- the earliest window end win and leave out the data that other sources loaded moments later.
+  IF UPPER(COALESCE(@SourceDataLookupIndicator, 'Y')) = 'Y'
   BEGIN
     DECLARE @localSourceMaxDateTime DATETIME2(7);
 
@@ -556,6 +561,20 @@ END
 FROM
   @ConsistencyDateTimeTable
 WHERE COALESCE(UP_TO_DATE_INDICATOR, '') = 'N'
+
+    -- When no logical group lags behind its source, every target is complete up to its latest load window.
+    IF @ConsistencyDateTime IS NULL
+    BEGIN
+      SELECT
+        @ConsistencyDateTime = MAX(CONSISTENCY_DATETIME)
+      FROM
+        @ConsistencyDateTimeTable
+
+      IF @Debug = 'Y'
+      BEGIN
+        PRINT 'No logical group has outstanding rows, so the max load window end is used.';
+      END
+    END
   END TRY
 
   BEGIN CATCH

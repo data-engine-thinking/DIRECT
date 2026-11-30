@@ -1,5 +1,14 @@
 # Release Notes
 
+## Release 2.2.5
+
+This release makes the consistency timestamp independent of whether the latest load windows brought new data. The repository database schema is unchanged, so no migration is needed.
+
+Changes:
+
+* Fixed: `omd.GetConsistencyTimestamp` treated every logical source group whose latest load window had changes as still catching up, without looking at the source. Straight after a load that brought data, each source is typically complete up to its own load window end, yet the earliest window end of all sources was returned. Snapshots taken at that moment left out the rows that other sources had loaded moments later; a Point-In-Time table on a Link could even end up empty. The result only became complete after a later cycle without changes. The procedure now checks every logical source group for outstanding rows beyond its load window (when `@SourceDataLookupIndicator` is `Y`, the default), uses the earliest window end of the groups that still lag behind, and the latest window end when none does. With `@SourceDataLookupIndicator = 'N'` the behaviour is unchanged. Covered by new integration tests.
+* The framework version is 2.2.5 (`DIRECT_VERSION` in `omd_metadata.FRAMEWORK_METADATA`).
+
 ## Release 2.2.4
 
 This release makes the standard Fabric pipelines close a Batch or Module cleanly when no Module proceeds. The repository database schema is unchanged, so no migration is needed.
