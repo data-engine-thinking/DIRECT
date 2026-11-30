@@ -3,7 +3,7 @@
  * @description Determine whether a Module Instance can proceed based on current and prior instance states.
  *
  * @package DIRECT Framework
- * @version 2.2.0
+ * @version 2.2.5
  * @see https://github.com/data-engine-thinking/DIRECT
  *
  * @param {BIGINT}        @ModuleInstanceId           [in] (required)
@@ -427,7 +427,8 @@ BEGIN
 
         DECLARE @LocalAreaCode NVARCHAR(100) = (SELECT omd.GetModuleAreaByModuleId(@ModuleId));
 
-        IF @TableCodeSafe <> 'N/A'
+        -- Compare the raw target: the quoted @TableCodeSafe reads '[N/A]' and never matches the 'no target' marker.
+        IF TRIM(COALESCE(@TableCode, N'')) NOT IN (N'', N'N/A')
         BEGIN
         --IF @LocalAreaCode = 'INT'
           --SET @SqlStatement = 'DELETE FROM '+@TableCodeSafe+' WHERE (omd_module_instance_id IN '+@ModuleInstanceIdList+') OR (omd_update_module_instance_id IN '+@ModuleInstanceIdList+')';
