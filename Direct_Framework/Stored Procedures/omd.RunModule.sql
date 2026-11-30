@@ -6,7 +6,7 @@
  *   in a DIRECT wrapper in the local database context of the DIRECT database.
  *
  * @package DIRECT Framework
- * @version 2.1.0
+ * @version 2.2.5
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(500)} @ModuleCode       [in]  (required)
@@ -150,7 +150,7 @@ BEGIN
       SET @MessageLog = [omd].[AddLogMessage]('DEBUG', DEFAULT, N'Start Timestamp',
         @StartTimestampString, @MessageLog);
       /* Log parameters */
-      SET @MessageLog = [omd].[AddLogMessage]('INFO', DEFAULT, N'Parameter @BModuleCode',
+      SET @MessageLog = [omd].[AddLogMessage]('INFO', DEFAULT, N'Parameter @ModuleCode',
         @ModuleCode, @MessageLog);
       SET @MessageLog = [omd].[AddLogMessage]('INFO', DEFAULT, N'Parameter @Query',
         @Query, @MessageLog);
@@ -161,6 +161,21 @@ BEGIN
     END
 
 /* ----- Start of main process ---------------------------------------------- */
+
+    /* A Module Code that is not registered can only run when auto-registration creates it, and that
+       is only meaningful when @Query provides the code to run: a registered Module carries its own. */
+    IF [omd].[GetModuleIdByName](@ModuleCode) IS NULL
+      AND ([omd_metadata].[GetSettingFlag]('AUTO_REGISTER_MODULES') <> 'Y' OR TRIM(COALESCE(@Query, N'')) = N'')
+    BEGIN
+      SET @SuccessIndicator = 'N';
+      SET @LogMessage = CONCAT(N'Module Code ''', @ModuleCode,
+        N''' is not registered in [omd].[MODULE], so there is nothing to run. ',
+        N'Register the Module first, or check the Module Code.');
+      IF @ProcessMessageLog = 'Y' SET @MessageLog =
+        [omd].[AddLogMessage]('ERROR', DEFAULT, 'Module Validation', @LogMessage, @MessageLog);
+      IF @ThrowOnFailure = 'Y' THROW 50000, @LogMessage, 1;
+      GOTO EndOfProcedureFailure;
+    END
 
     /* Retrieve the code to execute, if not overridden by the @query parameter. */
     IF @Query IS NULL OR TRIM(@Query) = ''

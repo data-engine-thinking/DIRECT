@@ -2,11 +2,14 @@
 
 ## Release 2.2.5
 
-This release makes the consistency timestamp independent of whether the latest load windows brought new data. The repository database schema is unchanged, so no migration is needed.
+This release makes the consistency timestamp independent of whether the latest load windows brought new data, and tidies up how `omd.RunModule` reports a Module that is not registered or that failed before. The repository database schema is unchanged, so no migration is needed.
 
 Changes:
 
 * Fixed: `omd.GetConsistencyTimestamp` treated every logical source group whose latest load window had changes as still catching up, without looking at the source. Straight after a load that brought data, each source is typically complete up to its own load window end, yet the earliest window end of all sources was returned. Snapshots taken at that moment left out the rows that other sources had loaded moments later; a Point-In-Time table on a Link could even end up empty. The result only became complete after a later cycle without changes. The procedure now checks every logical source group for outstanding rows beyond its load window (when `@SourceDataLookupIndicator` is `Y`, the default), uses the earliest window end of the groups that still lag behind, and the latest window end when none does. With `@SourceDataLookupIndicator = 'N'` the behaviour is unchanged. Covered by new integration tests.
+* `omd.RunModule` stops with a clear message when the Module Code is not registered in `omd.MODULE` and cannot be auto-registered (auto-registration is off, or no `@Query` provides the code to run): ''Module Code 'X' is not registered in [omd].[MODULE], so there is nothing to run.'' The same message is written to `omd.EVENT_LOG`, instead of the earlier generic ''Failed to register a module instance''. The debug output no longer names a non-existent `@BModuleCode` parameter.
+* Fixed: the rollback in `omd.ModuleEvaluation` compared the bracketed target name (`[N/A]`) with the 'no target' marker `N/A`, so it never matched. A rerun of a failed Module registered without a target data object then ran `DELETE FROM [N/A]` and failed with ''Invalid object name 'N/A''' instead of running the Module again. The rollback now skips Modules without a target data object, so the rerun fails or succeeds on its own code.
+* `omd.PrintLog` prints keys of up to 40 characters on one line, so longer keys such as the column name in a debug print are no longer wrapped.
 * The framework version is 2.2.5 (`DIRECT_VERSION` in `omd_metadata.FRAMEWORK_METADATA`).
 
 ## Release 2.2.4

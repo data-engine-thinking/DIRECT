@@ -3,7 +3,7 @@
  * @description Pretty-print a structured JSON message log to the Messages output pane.
  *
  * @package DIRECT Framework
- * @version 2.1.0
+ * @version 2.2.5
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(MAX)} @MessageLog [in] (required)
@@ -80,7 +80,7 @@ BEGIN
     )
 
     DECLARE
-      @TableLine      NVARCHAR(200) = REPLICATE('-', 170),
+      @TableLine      NVARCHAR(200) = REPLICATE('-', 180),
       @PrintSeverity  NVARCHAR(100),
       @PrintTimestamp NVARCHAR(100),
       @PrintKey       NVARCHAR(1000),
@@ -94,7 +94,7 @@ BEGIN
     PRINT '| ' +
       LEFT('Severity'   + SPACE(8), 8)      + ' | ' +
       LEFT('Timestamp'  + SPACE(19), 19)    + ' | ' +
-      LEFT('Key'        + SPACE(30), 30)    + ' | ' +
+      LEFT('Key'        + SPACE(40), 40)    + ' | ' +
       LEFT('Message'    + SPACE(100), 100)  + ' |';
     PRINT @TableLine;
 
@@ -113,17 +113,17 @@ BEGIN
       PRINT '| ' +
         LEFT(ISNULL(@PrintSeverity,   'NULL') + SPACE(8), 8)      + ' | ' +
         LEFT(ISNULL(@PrintTimestamp,  'NULL') + SPACE(19), 19)    + ' | ' +
-        LEFT(ISNULL(@PrintKey,        'NULL') + SPACE(30), 30)    + ' | ' +
+        LEFT(ISNULL(@PrintKey,        'NULL') + SPACE(40), 40)    + ' | ' +
         LEFT(ISNULL(@PrintMessage,    'NULL') + SPACE(100), 100)  + ' |';
 
-      IF LEN(@PrintKey) > 30 OR LEN(@PrintMessage) > 100
+      IF LEN(@PrintKey) > 40 OR LEN(@PrintMessage) > 100
       BEGIN
         -- Print Formatted Table Contents Line 2 for longer messages
         -- For even longer messages, review the contents of the log directly
         PRINT '| ' +
           SPACE(8) + ' | ' +
           SPACE(19) + ' | ' +
-          LEFT(ISNULL(SUBSTRING(@PrintKey, 31, 30) , 'NULL') + SPACE(30), 30) + ' | ' +
+          LEFT(ISNULL(SUBSTRING(@PrintKey, 41, 40) , 'NULL') + SPACE(40), 40) + ' | ' +
           LEFT(ISNULL(SUBSTRING(@PrintMessage, 101, 100), 'NULL') + SPACE(100), 100) + ' |';
       END
 
