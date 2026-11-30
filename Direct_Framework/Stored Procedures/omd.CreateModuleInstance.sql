@@ -5,7 +5,7 @@
  *   optionally linked to a Batch Instance, and captures executed code hash.
  *
  * @package DIRECT Framework
- * @version 2.1.0
+ * @version 2.2.5
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(500)} @ModuleCode                     [in]  (required)
@@ -178,8 +178,10 @@ BEGIN
           [omd].[AddLogMessage](DEFAULT, DEFAULT, DEFAULT, @LogMessage, @MessageLog);
 
         DECLARE @RegisterSuccessIndicator CHAR(1);
+        -- The area is required; an auto-registered Module has no known layer, so it lands in maintenance (MAINT).
         EXEC [omd].[RegisterModule]
           @ModuleCode = @ModuleCode,
+          @ModuleAreaCode = N'MAINT',
           @Debug = @Debug,
           @ModuleId = @ModuleId OUTPUT,
           @SuccessIndicator = @RegisterSuccessIndicator OUTPUT,

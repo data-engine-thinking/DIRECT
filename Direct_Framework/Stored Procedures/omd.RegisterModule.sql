@@ -3,7 +3,7 @@
  * @description Create (register) a new Module by code, or update existing attributes if changed.
  *
  * @package DIRECT Framework
- * @version 2.1.0
+ * @version 2.2.5
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(500)}  @ModuleCode             [in]  (required)
@@ -263,9 +263,10 @@ BEGIN
         SET @MessageLog = [omd].[AddLogMessage](DEFAULT, DEFAULT, N'Status Update', @LogMessage, @MessageLog)
 
       END
-
-      SET @SuccessIndicator = 'Y'
     END
+
+    -- A new and an existing Module both end with a valid Module Id.
+    SET @SuccessIndicator = 'Y'
 
     -- End of procedure label
     EndOfProcedure:

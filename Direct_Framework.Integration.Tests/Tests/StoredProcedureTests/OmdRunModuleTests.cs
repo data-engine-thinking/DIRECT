@@ -121,4 +121,28 @@ public class OmdRunModuleTests : BaseTestContainer
       "SELECT COUNT(*) FROM [omd].[EVENT_LOG] WHERE [EVENT_DETAIL] LIKE N'%Divide by zero%';");
     Assert.AreEqual(2, divideByZeroEvents, "Both runs must fail on the executed code.");
   }
+
+  /// <summary>
+  /// With auto-registration on (the default), an unregistered Module Code with a @Query is registered on the
+  /// fly in the maintenance area (MAINT), because the area is required and nothing else names one.
+  /// </summary>
+  [TestMethod]
+  public async Task RunModule_UnknownModuleCodeWithQuery_IsAutoRegisteredInTheMaintenanceArea()
+  {
+    using var conn = new SqlConnection(ContainerManager.DirectConnectionString);
+
+    var parameters = new DynamicParameters();
+    parameters.Add("@SuccessIndicator", dbType: System.Data.DbType.String, direction: System.Data.ParameterDirection.Output, size: 1);
+    parameters.Add("@MessageLog", dbType: System.Data.DbType.String, direction: System.Data.ParameterDirection.Output, size: -1);
+
+    await conn.ExecuteAsync(
+      "EXEC [omd].[RunModule] @ModuleCode = N'm_AUTO_REGISTERED', @Query = N'SELECT 1', @SuccessIndicator = @SuccessIndicator OUTPUT, @MessageLog = @MessageLog OUTPUT",
+      parameters);
+
+    Assert.AreEqual("Y", parameters.Get<string>("@SuccessIndicator"), parameters.Get<string>("@MessageLog"));
+
+    var areaCode = await conn.ExecuteScalarAsync<string>(
+      "SELECT [AREA_CODE] FROM [omd].[MODULE] WHERE [MODULE_CODE] = N'm_AUTO_REGISTERED';");
+    Assert.AreEqual("MAINT", areaCode);
+  }
 }
