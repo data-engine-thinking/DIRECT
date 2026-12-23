@@ -1,5 +1,14 @@
 # Release Notes
 
+## Release 2.2.6 (unreleased)
+
+This release makes registering an existing Batch or Module again save every changed attribute. The repository database schema is unchanged, so no migration is needed.
+
+Changes:
+
+* Fixed: `omd.RegisterBatch` and `omd.RegisterModule` reported success without saving the changes when one of the attributes was NULL. The checksum of the incoming values was then NULL, which never compares as different. `@BatchType` and `@BatchDescription` default to NULL, so for example registering an existing Batch with only a new description did nothing. A parameter that is NULL now keeps the current value and the other attributes are updated. Pass an empty string to clear a value. As before, a parameter that is left out of `omd.RegisterModule` takes its default, which is not NULL.
+* Fixed: the same procedures missed a change beyond the first 4000 characters of the combined attributes, for example near the end of a long description, and a change from NULL to `N/A`. Covered by new integration tests.
+
 ## Release 2.2.5
 
 This release makes the consistency timestamp independent of whether the latest load windows brought new data, and tidies up how `omd.RunModule` reports a Module that is not registered or that failed before. The repository database schema is unchanged, so no migration is needed.

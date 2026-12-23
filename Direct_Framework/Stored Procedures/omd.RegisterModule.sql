@@ -1,9 +1,10 @@
 /**
  * @procedure [omd].[RegisterModule]
  * @description Create (register) a new Module by code, or update existing attributes if changed.
+ *   For an existing Module a NULL parameter keeps the current value, and the active indicator is never changed.
  *
  * @package DIRECT Framework
- * @version 2.2.5
+ * @version 2.2.6
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(500)}  @ModuleCode             [in]  (required)
@@ -211,15 +212,32 @@ BEGIN
       -- Evaluate the incoming values to see if the Module should be updated.
       -- Note that the active indicator is excluded here,
       -- to allow it to be managed separately.
+      -- A parameter that is NULL was not provided, and keeps the existing value.
+      SELECT
+        @ModuleType             = COALESCE(@ModuleType, [MODULE_TYPE]),
+        @ModuleSourceDataObject = COALESCE(@ModuleSourceDataObject, [DATA_OBJECT_SOURCE]),
+        @ModuleTargetDataObject = COALESCE(@ModuleTargetDataObject, [DATA_OBJECT_TARGET]),
+        @ModuleAreaCode         = COALESCE(@ModuleAreaCode, [AREA_CODE]),
+        @ModuleFrequency        = COALESCE(@ModuleFrequency, [FREQUENCY_CODE]),
+        @ModuleDescription      = COALESCE(@ModuleDescription, [MODULE_DESCRIPTION]),
+        @Executable             = COALESCE(@Executable, [EXECUTABLE])
+      FROM [omd].[MODULE] WHERE [MODULE_ID] = @ModuleId;
+
+      -- The attributes are compared as JSON: unlike concatenated text this is safe for NULL, is not cut off
+      -- at 4000 characters, and keeps the attributes apart.
       DECLARE @NewChecksum VARBINARY(64) =
       HASHBYTES('SHA2_512',
-        @ModuleType             + '!' +
-        @ModuleSourceDataObject + '!' +
-        @ModuleTargetDataObject + '!' +
-        @ModuleAreaCode         + '!' +
-        @ModuleFrequency        + '!' +
-        @ModuleDescription      + '!' +
-        @Executable
+        (
+          SELECT
+            @ModuleType             AS [MODULE_TYPE],
+            @ModuleSourceDataObject AS [DATA_OBJECT_SOURCE],
+            @ModuleTargetDataObject AS [DATA_OBJECT_TARGET],
+            @ModuleAreaCode         AS [AREA_CODE],
+            @ModuleFrequency        AS [FREQUENCY_CODE],
+            @ModuleDescription      AS [MODULE_DESCRIPTION],
+            @Executable             AS [EXECUTABLE]
+          FOR JSON PATH, INCLUDE_NULL_VALUES
+        )
       );
 
       SET @LogMessage = 'The incoming attribute checksum is ''' + CONVERT(VARCHAR(128), @NewChecksum, 2) + '''.'
@@ -227,16 +245,21 @@ BEGIN
 
       -- Evaluate the existing values to see if the Module requires to be updated.
       DECLARE @ExistingChecksum VARBINARY(64);
-      SELECT @ExistingChecksum =
+      SET @ExistingChecksum =
       HASHBYTES('SHA2_512',
-        COALESCE([MODULE_TYPE],         'N/A') + '!' +
-        COALESCE([DATA_OBJECT_SOURCE],  'N/A') + '!' +
-        COALESCE([DATA_OBJECT_TARGET],  'N/A') + '!' +
-        COALESCE([AREA_CODE],           'N/A') + '!' +
-        COALESCE([FREQUENCY_CODE],      'N/A') + '!' +
-        COALESCE([MODULE_DESCRIPTION],  'N/A') + '!' +
-        COALESCE([EXECUTABLE],          'N/A'))
-      FROM [omd].[MODULE] WHERE [MODULE_CODE] = @ModuleCode;
+        (
+          SELECT
+            [MODULE_TYPE],
+            [DATA_OBJECT_SOURCE],
+            [DATA_OBJECT_TARGET],
+            [AREA_CODE],
+            [FREQUENCY_CODE],
+            [MODULE_DESCRIPTION],
+            [EXECUTABLE]
+          FROM [omd].[MODULE] WHERE [MODULE_ID] = @ModuleId
+          FOR JSON PATH, INCLUDE_NULL_VALUES
+        )
+      );
 
       SET @LogMessage = 'The existing attribute checksum is ''' + CONVERT(VARCHAR(128), @ExistingChecksum, 2) + '''.'
       SET @MessageLog = [omd].[AddLogMessage](DEFAULT, DEFAULT, N'Status Update', @LogMessage, @MessageLog)

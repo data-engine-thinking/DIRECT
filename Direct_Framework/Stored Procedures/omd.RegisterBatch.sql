@@ -1,9 +1,10 @@
 /**
  * @procedure [omd].[RegisterBatch]
  * @description Create (register) a new Batch by code, or update existing attributes if changed.
+ *   For an existing Batch a NULL parameter keeps the current value, and the active indicator is never changed.
  *
  * @package DIRECT Framework
- * @version 2.1.0
+ * @version 2.2.6
  * @see https://github.com/data-solution-automation-engine/DIRECT
  *
  * @param {NVARCHAR(500)}  @BatchCode            [in]  (required)
@@ -153,11 +154,24 @@ BEGIN
 
       -- Evaluate the incoming values to see if the Batch should be updated.
       -- Note that the active indicator is excluded here, to allow it to be managed separately.
+      -- A parameter that is NULL was not provided, and keeps the existing value.
+      SELECT
+        @BatchType        = COALESCE(@BatchType, [BATCH_TYPE]),
+        @BatchFrequency   = COALESCE(@BatchFrequency, [FREQUENCY_CODE]),
+        @BatchDescription = COALESCE(@BatchDescription, [BATCH_DESCRIPTION])
+      FROM [omd].[BATCH] WHERE [BATCH_ID] = @BatchId;
+
+      -- The attributes are compared as JSON: unlike concatenated text this is safe for NULL, is not cut off
+      -- at 4000 characters, and keeps the attributes apart.
       DECLARE @NewChecksum VARBINARY(64) =
       HASHBYTES('SHA2_512',
-        @BatchType             + '!' +
-        @BatchFrequency        + '!' +
-        @BatchDescription
+        (
+          SELECT
+            @BatchType        AS [BATCH_TYPE],
+            @BatchFrequency   AS [FREQUENCY_CODE],
+            @BatchDescription AS [BATCH_DESCRIPTION]
+          FOR JSON PATH, INCLUDE_NULL_VALUES
+        )
       );
 
       SET @LogMessage = 'The incoming attribute checksum is ''' + CONVERT(VARCHAR(128), @NewChecksum, 2) + '''.'
@@ -165,12 +179,17 @@ BEGIN
 
       -- Evaluate the existing values to see if the Module requires to be updated.
       DECLARE @ExistingChecksum VARBINARY(64);
-      SELECT @ExistingChecksum =
+      SET @ExistingChecksum =
       HASHBYTES('SHA2_512',
-        COALESCE([BATCH_TYPE],        'N/A') + '!' +
-        COALESCE([FREQUENCY_CODE],    'N/A') + '!' +
-        COALESCE([BATCH_DESCRIPTION], 'N/A'))
-      FROM [omd].[BATCH] WHERE [BATCH_CODE] = @BatchCode;
+        (
+          SELECT
+            [BATCH_TYPE],
+            [FREQUENCY_CODE],
+            [BATCH_DESCRIPTION]
+          FROM [omd].[BATCH] WHERE [BATCH_ID] = @BatchId
+          FOR JSON PATH, INCLUDE_NULL_VALUES
+        )
+      );
 
       SET @LogMessage = 'The existing attribute checksum is ''' + CONVERT(VARCHAR(128), @ExistingChecksum, 2) + '''.'
       SET @MessageLog = [omd].[AddLogMessage](DEFAULT, DEFAULT, DEFAULT, @LogMessage, @MessageLog)
