@@ -4,9 +4,9 @@
     "net10.0": {
       "Microsoft.SqlServer.Dacpacs.Master": {
         "type": "Direct",
-        "requested": "[170.0.2, )",
-        "resolved": "170.0.2",
-        "contentHash": "wFjmWVez0/ymJb3nG5SiLZjtTQugcWV7U++c2YyVZ02/AYZ3cQQ4K6xgyD3eNDCgNzpa4mt1Ld16NYv0t6eUcA=="
+        "requested": "[170.0.5, )",
+        "resolved": "170.0.5",
+        "contentHash": "yMTI46nDQ5rRc3VXZsQDgnWI52YjjBTGZxuvSsBgLx+fQCEL8wvVMe4AARwzJoWXj17ov7antzuu7nAjTwpDqw=="
       }
     }
   }
